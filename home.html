@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Waifu Portátil - Sistema de Gestión de Tareas (Mejorado)</title>
+
+    <!-- Bootstrap & FontAwesome (CDN) -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+
+    <!-- FullCalendar -->
+    <link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/index.global.min.css" rel="stylesheet">
+    <script defer src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/index.global.min.js"></script>
+
+    <style>
+        :root {
+            --primary-color: #4f46e5;
+            --secondary-color: #6366f1;
+            --success-color: #10b981;
+            --warning-color: #f59e0b;
+            --danger-color: #ef4444;
+        }
+        body { background-color: #f8fafc; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .navbar { background: linear-gradient(135deg, var(--primary-color), var(--secondary-color)); box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .hero-section { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 3rem 0; margin-bottom: 1.5rem; }
+        .task-card { border: none; box-shadow: 0 2px 8px rgba(0,0,0,0.06); transition: transform 0.2s ease, box-shadow 0.2s ease; }
+        .task-card:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,0.08); }
+        .priority-badge { font-size: 0.75rem; font-weight: 600; padding: 0.25rem 0.5rem; }
+        .priority-alta { background-color: var(--danger-color); color: white; }
+        .priority-media { background-color: var(--warning-color); color: white; }
+        .priority-baja { background-color: var(--success-color); color: white; }
+        .stats-card { background: white; border-radius: 10px; padding: 1.25rem; margin-bottom: 1rem; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+        .btn-floating { position: fixed; bottom: 2rem; right: 2rem; width: 60px; height: 60px; border-radius: 50%; box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+        footer { background-color: #1f2937; color: #9ca3af; }
+        /* small improvements for accessibility focus */
+        a:focus, button:focus, input:focus, select:focus, textarea:focus { outline: 3px solid rgba(99,102,241,0.25); outline-offset: 3px; }
+    </style>
+</head>
+<body>
+
+    <nav class="navbar navbar-expand-lg navbar-dark">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="#">
+                <i class="fas fa-tasks me-2" aria-hidden="true"></i>
+                MediSupply Portátil
+            </a>
+
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item">
+                        <a class="nav-link active" href="#dashboard"><i class="fas fa-tachometer-alt me-1" aria-hidden="true"></i>Dashboard</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#tareas"><i class="fas fa-list me-1" aria-hidden="true"></i>Mis Tareas</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#" data-bs-toggle="modal" data-bs-target="#calendarioModal"><i class="fas fa-calendar me-1" aria-hidden="true"></i>Calendario</a>
+                    </li>
+                </ul>
+
+                <ul class="navbar-nav">
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" id="userDropdown" aria-expanded="false">
+                            <i class="fas fa-user-circle me-1" aria-hidden="true"></i><span id="userDropdownName">Raven</span>
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="userDropdown">
+                            <li><a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#perfilModal"><i class="fas fa-user-edit me-2" aria-hidden="true"></i>Mi Perfil</a></li>
+                            <li><a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#ajustesModal"><i class="fas fa-cog me-2" aria-hidden="true"></i>Configuración</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="#" id="logoutBtn"><i class="fas fa-sign-out-alt me-2" aria-hidden="true"></i>Cerrar Sesión</a></li>
+                        </ul>
+                    </li>
+                </ul>
+
+            </div>
+        </div>
+    </nav>
+
+    <section class="hero-section" id="dashboard">
+        <div class="container">
+            <div class="row align-items-center">
+                <div class="col-lg-8">
+                    <h1 class="display-5 fw-bold mb-2">Bienvenido a MediSupply Portátil</h1>
+                    <p class="lead mb-3">Organiza tu día y no olvides lo importante. (Baka...)</p>
+                    <button class="btn btn-light btn-lg me-2" data-bs-toggle="modal" data-bs-target="#taskModal" aria-label="Agregar nueva tarea"><i class="fas fa-plus me-2"></i>Nueva Tarea</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="container mb-4">
+        <div class="row">
+            <div class="col-lg-3 col-md-6 mb-3">
+                <div class="stats-card text-center">
+                    <i class="fas fa-clipboard-list fa-2x text-primary mb-2" aria-hidden="true"></i>
+                    <h3 id="statsTotal" class="fw-bold text-primary">0</h3>
+                    <p class="text-muted mb-0">Total de Tareas</p>
+                </div>
+            </div>
+            <div class="col-lg-3 col-md-6 mb-3">
+                <div class="stats-card text-center">
+                    <i class="fas fa-clock fa-2x text-warning mb-2" aria-hidden="true"></i>
+                    <h3 id="statsPending" class="fw-bold text-warning">0</h3>
+                    <p class="text-muted mb-0">Pendientes</p>
+                </div>
+            </div>
+            <div class="col-lg-3 col-md-6 mb-3">
+                <div class="stats-card text-center">
+                    <i class="fas fa-check-circle fa-2x text-success mb-2" aria-hidden="true"></i>
+                    <h3 id="statsDone" class="fw-bold text-success">0</h3>
+                    <p class="text-muted mb-0">Completadas</p>
+                </div>
+            </div>
+            <div class="col-lg-3 col-md-6 mb-3">
+                <div class="stats-card text-center">
+                    <i class="fas fa-exclamation-triangle fa-2x text-danger mb-2" aria-hidden="true"></i>
+                    <h3 id="statsOverdue" class="fw-bold text-danger">0</h3>
+                    <p class="text-muted mb-0">Vencidas</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="container" id="tareas">
+        <div class="row">
+            <div class="col-lg-3 mb-4">
+                <div class="card">
+                    <div class="card-header bg-primary text-white">
+                        <h5 class="mb-0"><i class="fas fa-filter me-2" aria-hidden="true"></i>Filtros</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <label for="searchInput" class="form-label">Buscar tareas</label>
+                            <input id="searchInput" type="text" class="form-control" placeholder="Escribir para buscar..." aria-label="Buscar tareas">
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="filterStatus" class="form-label">Estado</label>
+                            <select id="filterStatus" class="form-select" aria-label="Filtrar por estado">
+                                <option value="all">Todas</option>
+                                <option value="Pendiente">Pendientes</option>
+                                <option value="En Progreso">En Progreso</option>
+                                <option value="Completada">Completadas</option>
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="filterPriority" class="form-label">Prioridad</label>
+                            <select id="filterPriority" class="form-select" aria-label="Filtrar por prioridad">
+                                <option value="all">Todas</option>
+                                <option value="alta">Alta</option>
+                                <option value="media">Media</option>
+                                <option value="baja">Baja</option>
+                            </select>
+                        </div>
+
+                        <button id="clearFiltersBtn" class="btn btn-outline-secondary w-100" aria-label="Limpiar filtros"><i class="fas fa-times me-2"></i>Limpiar Filtros</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-9">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0"><i class="fas fa-list me-2" aria-hidden="true"></i>Mis Tareas</h5>
+                        <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#taskModal"><i class="fas fa-plus me-1" aria-hidden="true"></i>Agregar</button>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th width="5%"><input id="selectAll" type="checkbox" class="form-check-input" aria-label="Seleccionar todo"></th>
+                                        <th>Tarea</th>
+                                        <th>Descripción</th>
+                                        <th>Vencimiento</th>
+                                        <th>Prioridad</th>
+                                        <th>Estado</th>
+                                        <th width="12%">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tasksTbody">
+                                    <!-- filas generadas dinámicamente -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row mt-4">
+                    <div class="col-md-6 mb-3">
+                        <div class="card task-card">
+                            <div class="card-body">
+                                <div class="d-flex align-items-center">
+                                    <div class="flex-shrink-0"><i class="fas fa-fire fa-2x text-danger" aria-hidden="true"></i></div>
+                                    <div class="flex-grow-1 ms-3">
+                                        <h5 class="card-title">Tareas Urgentes</h5>
+                                        <p class="card-text text-muted">Las tareas con prioridad alta y fecha próxima aparecerán aquí.</p>
+                                        <a href="#" class="btn btn-outline-danger btn-sm" id="viewUrgent">Ver Detalles</a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6 mb-3">
+                        <div class="card task-card">
+                            <div class="card-body">
+                                <div class="d-flex align-items-center">
+                                    <div class="flex-shrink-0"><i class="fas fa-chart-line fa-2x text-success" aria-hidden="true"></i></div>
+                                    <div class="flex-grow-1 ms-3">
+                                        <h5 class="card-title">Productividad</h5>
+                                        <p class="card-text text-muted">Revisa tu porcentaje de tareas completadas y mejora tu ritmo.</p>
+                                        <a href="#" class="btn btn-outline-success btn-sm" id="viewStats">Ver Estadísticas</a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Agregar / Editar Tarea -->
+    <div class="modal fade" id="taskModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-plus-circle me-2" aria-hidden="true"></i><span id="taskModalTitle">Agrega Nueva Tarea</span></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="taskForm">
+                        <input type="hidden" id="taskId">
+                        <div class="row">
+                            <div class="col-md-8 mb-3">
+                                <label for="taskTitle" class="form-label">Título de la Tarea <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="taskTitle" placeholder="Ej: Estudiar para examen final" required aria-required="true">
+                                <div class="invalid-feedback">El título es obligatorio.</div>
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                <label for="taskPriority" class="form-label">Prioridad</label>
+                                <select class="form-select" id="taskPriority">
+                                    <option value="baja">Baja</option>
+                                    <option value="media" selected>Media</option>
+                                    <option value="alta">Alta</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="taskDescription" class="form-label">Descripción</label>
+                            <textarea class="form-control" id="taskDescription" rows="3" placeholder="Describe los detalles de tu tarea..."></textarea>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="taskDueDate" class="form-label">Fecha de Vencimiento</label>
+                                <input type="date" class="form-control" id="taskDueDate">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="taskCategory" class="form-label">Categoría</label>
+                                <select class="form-select" id="taskCategory">
+                                    <option>Trabajo</option>
+                                    <option>Personal</option>
+                                    <option>Estudio</option>
+                                    <option>Salud</option>
+                                    <option>Otros</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="taskNotification">
+                                <label class="form-check-label" for="taskNotification">Recibir notificaciones por email</label>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"><i class="fas fa-times me-1"></i>Cancelar</button>
+                    <button type="button" class="btn btn-primary" id="saveTaskBtn"><i class="fas fa-save me-1"></i>Guardar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Eliminar -->
+    <div class="modal fade" id="deleteModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title text-danger"><i class="fas fa-exclamation-triangle me-2" aria-hidden="true"></i>Confirmar Eliminación</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <p id="deleteModalText">¿Estás seguro de que deseas eliminar esta tarea?</p>
+                    <div class="alert alert-warning"><i class="fas fa-info-circle me-2" aria-hidden="true"></i>Esta acción no se puede deshacer.</div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-danger" id="confirmDeleteBtn">Sí, Eliminar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <button class="btn btn-primary btn-floating" data-bs-toggle="modal" data-bs-target="#taskModal" title="Nueva Tarea" aria-label="Nueva tarea">
+        <i class="fas fa-plus fa-lg" aria-hidden="true"></i>
+    </button>
+
+   
+ <footer class="mt-5 py-5 bg-dark text-light">
+  <div class="container">
+    <div class="row">
+      <!-- Marca -->
+      <div class="col-md-6 mb-4 mb-md-0">
+        <h5 class="fw-bold"><i class="fas fa-tasks me-2"></i>MediSupply Portátil</h5>
+        <p class="mb-2">Sistema profesional de gestión de tareas diseñado para aumentar la productividad.</p>
+        <p class="small mb-0">&copy; 2025 <span class="fw-bold">MediSupply Portátil</span>. Todos los derechos reservados.</p>
+      </div>
+
+      <!-- Enlaces -->
+      <div class="col-md-3 mb-4 mb-md-0">
+        <h6 class="fw-bold">Enlaces</h6>
+        <ul class="list-unstyled">
+          <li><a href="acerca.html" class="text-decoration-none text-light-50 d-block py-1"><i class="fas fa-angle-right me-2"></i>Acerca de</a></li>
+          <li><a href="soporte.html" class="text-decoration-none text-light-50 d-block py-1"><i class="fas fa-angle-right me-2"></i>Soporte</a></li>
+          <li><a href="privacidad.html" class="text-decoration-none text-light-50 d-block py-1"><i class="fas fa-angle-right me-2"></i>Privacidad</a></li>
+        </ul>
+      </div>
+
+      <!-- Redes sociales -->
+      <div class="col-md-3">
+        <h6 class="fw-bold">Síguenos</h6>
+        <div class="d-flex">
+          <a href="https://facebook.com" target="_blank" class="text-light fs-5 me-3"><i class="fab fa-facebook"></i></a>
+          <a href="https://twitter.com" target="_blank" class="text-light fs-5 me-3"><i class="fab fa-twitter"></i></a>
+          <a href="https://linkedin.com" target="_blank" class="text-light fs-5"><i class="fab fa-linkedin"></i></a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Línea divisoria -->
+    <hr class="border-light my-4">
+
+    
+  </div>
+</footer>
+
+
+    <!-- Modales de Perfil/Ajustes/Calendario (simplificados) -->
+    <div class="modal fade" id="perfilModal" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog">
+        <div class="modal-content">
+          <div class="modal-header"><h5 class="modal-title"><i class="fas fa-user-edit me-2" aria-hidden="true"></i>Mi Perfil</h5><button class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+          <div class="modal-body">
+            <p>Nombre de usuario: <strong id="perfilUsuario">Raven</strong></p>
+            <p>Email: <strong>usuario@ejemplo.com</strong></p>
+          </div>
+          <div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal fade" id="ajustesModal" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog">
+        <div class="modal-content">
+          <div class="modal-header"><h5 class="modal-title"><i class="fas fa-cog me-2" aria-hidden="true"></i>Ajustes</h5><button class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+          <div class="modal-body"><p>Aquí puedes cambiar configuración de la app.</p></div>
+          <div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Calendario -->
+    <div class="modal fade" id="calendarioModal" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+          <div class="modal-header"><h5 class="modal-title"><i class="fas fa-calendar-alt me-2" aria-hidden="true"></i>Calendario</h5><button class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+          <div class="modal-body"><div id="fullCalendar"></div></div>
+          <div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bootstrap JS bundle -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+    // --- Lógica de tareas usando localStorage ---
+    const STORAGE_KEY = 'waifu_tasks_v1';
+    let tasks = []; // {id, title, description, dueDate, priority, category, status}
+    let taskToDeleteId = null;
+
+    function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+
+    function loadTasks() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            tasks = raw ? JSON.parse(raw) : [];
+        } catch(e) { tasks = []; console.warn('Error parseando tareas', e); }
+    }
+
+    function saveTasks() { localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks)); }
+
+    function computeStats() {
+        const total = tasks.length;
+        const done = tasks.filter(t => t.status === 'Completada').length;
+        const pending = tasks.filter(t => t.status === 'Pendiente' || t.status === 'En Progreso').length;
+        const today = new Date().toISOString().slice(0,10);
+        const overdue = tasks.filter(t => t.dueDate && t.dueDate < today && t.status !== 'Completada').length;
+        document.getElementById('statsTotal').textContent = total;
+        document.getElementById('statsPending').textContent = pending;
+        document.getElementById('statsDone').textContent = done;
+        document.getElementById('statsOverdue').textContent = overdue;
+    }
+
+    function renderTasks() {
+        const tbody = document.getElementById('tasksTbody');
+        tbody.innerHTML = '';
+        const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+        const filterStatus = document.getElementById('filterStatus').value;
+        const filterPriority = document.getElementById('filterPriority').value;
+
+        tasks.forEach(task => {
+            // filtering
+            if (searchTerm) {
+                const haystack = (task.title + ' ' + task.description).toLowerCase();
+                if (!haystack.includes(searchTerm)) return;
+            }
+            if (filterStatus !== 'all' && task.status !== filterStatus) return;
+            if (filterPriority !== 'all' && task.priority !== filterPriority) return;
+
+            const tr = document.createElement('tr');
+            tr.dataset.id = task.id;
+            tr.innerHTML = `
+                <td><input type="checkbox" class="form-check-input row-checkbox" ${task.status==='Completada' ? 'checked' : ''} aria-label="Marcar tarea"></td>
+                <td><strong>${escapeHtml(task.title)}</strong></td>
+                <td class="text-muted">${escapeHtml(task.description || '')}</td>
+                <td>${task.dueDate ? '<i class="fas fa-calendar me-1" aria-hidden="true"></i>'+task.dueDate : '-'}</td>
+                <td><span class="badge priority-badge priority-${task.priority}">${capitalize(task.priority)}</span></td>
+                <td><span class="badge ${task.status==='Completada' ? 'bg-success' : task.status==='En Progreso' ? 'bg-info' : 'bg-warning'}">${task.status}</span></td>
+                <td>
+                    <button class="btn btn-sm btn-outline-primary btn-edit me-1" title="Editar" aria-label="Editar tarea"><i class="fas fa-edit" aria-hidden="true"></i></button>
+                    <button class="btn btn-sm btn-outline-danger btn-delete" title="Eliminar" aria-label="Eliminar tarea"><i class="fas fa-trash" aria-hidden="true"></i></button>
+                </td>
+            `;
+            // visual for completed
+            if (task.status === 'Completada') { tr.style.opacity = '0.6'; tr.style.textDecoration = 'line-through'; }
+            tbody.appendChild(tr);
+        });
+        computeStats();
+        refreshCalendarEvents();
+    }
+
+    function addTask(task) { tasks.push(task); saveTasks(); renderTasks(); }
+
+    function updateTask(updated) {
+        tasks = tasks.map(t => t.id === updated.id ? updated : t);
+        saveTasks(); renderTasks();
+    }
+
+    function deleteTask(id) { tasks = tasks.filter(t => t.id !== id); saveTasks(); renderTasks(); }
+
+    function capitalize(s){ return s ? s.charAt(0).toUpperCase() + s.slice(1) : ''; }
+    function escapeHtml(text){ return text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+    // Calendar
+    let calendar = null;
+    function initCalendar() {
+        const el = document.getElementById('fullCalendar');
+        if (!el) return;
+        calendar = new FullCalendar.Calendar(el, {
+            initialView: 'dayGridMonth', headerToolbar: { left: 'prev,next today', center: 'title', right: 'dayGridMonth,timeGridWeek,timeGridDay' }, height: 600
+        });
+        calendar.render();
+        refreshCalendarEvents();
+    }
+
+    function refreshCalendarEvents() {
+        if (!calendar) return;
+        calendar.removeAllEvents();
+        tasks.forEach(t => { if (t.dueDate) calendar.addEvent({ title: t.title, start: t.dueDate, allDay: true, id: t.id }); });
+    }
+
+    // --- Eventos y bindings ---
+    document.addEventListener('DOMContentLoaded', function(){
+        // usuario
+        let usuarioActivo = localStorage.getItem('usuarioActivo') || 'Raven';
+        document.getElementById('userDropdownName').textContent = usuarioActivo;
+        const perfilUsuario = document.getElementById('perfilUsuario'); if (perfilUsuario) perfilUsuario.textContent = usuarioActivo;
+
+        // cargar tareas y calendario
+        loadTasks(); renderTasks(); initCalendar();
+
+        // search / filters
+        document.getElementById('searchInput').addEventListener('input', renderTasks);
+        document.getElementById('filterStatus').addEventListener('change', renderTasks);
+        document.getElementById('filterPriority').addEventListener('change', renderTasks);
+        document.getElementById('clearFiltersBtn').addEventListener('click', function(){ document.getElementById('searchInput').value=''; document.getElementById('filterStatus').value='all'; document.getElementById('filterPriority').value='all'; renderTasks(); });
+
+        // select all
+        const selectAll = document.getElementById('selectAll'); if (selectAll) selectAll.addEventListener('change', function(){ document.querySelectorAll('.row-checkbox').forEach(cb => { cb.checked = this.checked; cb.dispatchEvent(new Event('change')); }); });
+
+        // guardar tarea (nuevo o editar)
+        document.getElementById('saveTaskBtn').addEventListener('click', function(){
+            const form = document.getElementById('taskForm');
+            const title = document.getElementById('taskTitle').value.trim();
+            if (!title) { document.getElementById('taskTitle').classList.add('is-invalid'); return; } else { document.getElementById('taskTitle').classList.remove('is-invalid'); }
+            const id = document.getElementById('taskId').value;
+            const description = document.getElementById('taskDescription').value.trim();
+            const dueDate = document.getElementById('taskDueDate').value || null;
+            const priority = document.getElementById('taskPriority').value;
+            const category = document.getElementById('taskCategory').value;
+
+            if (id) {
+                const existing = tasks.find(t => t.id === id);
+                if (existing) {
+                    existing.title = title; existing.description = description; existing.dueDate = dueDate; existing.priority = priority; existing.category = category;
+                    updateTask(existing);
+                }
+            } else {
+                const newTask = { id: uid(), title, description, dueDate, priority, category, status: 'Pendiente' };
+                addTask(newTask);
+            }
+
+            // cerrar modal limpiar
+            const modalEl = document.getElementById('taskModal');
+            const modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+            modal.hide();
+            form.reset(); document.getElementById('taskId').value = '';
+        });
+
+        // delegación de eventos para editar/eliminar y checkbox
+        document.getElementById('tasksTbody').addEventListener('click', function(e){
+            const tr = e.target.closest('tr'); if (!tr) return;
+            const id = tr.dataset.id;
+            if (e.target.closest('.btn-edit')) {
+                const t = tasks.find(x => x.id === id); if (!t) return;
+                document.getElementById('taskModalTitle').textContent = 'Editar Tarea';
+                document.getElementById('taskId').value = t.id; document.getElementById('taskTitle').value = t.title; document.getElementById('taskDescription').value = t.description || ''; document.getElementById('taskDueDate').value = t.dueDate || '';
+                document.getElementById('taskPriority').value = t.priority || 'media'; document.getElementById('taskCategory').value = t.category || 'Otros';
+                const modal = new bootstrap.Modal(document.getElementById('taskModal')); modal.show();
+            }
+            if (e.target.closest('.btn-delete')) {
+                taskToDeleteId = id;
+                const deleteModal = new bootstrap.Modal(document.getElementById('deleteModal'));
+                deleteModal.show();
+            }
+        });
+
+        // confirmar eliminar
+        document.getElementById('confirmDeleteBtn').addEventListener('click', function(){ if (taskToDeleteId) { deleteTask(taskToDeleteId); taskToDeleteId = null; const dm = bootstrap.Modal.getInstance(document.getElementById('deleteModal')); if (dm) dm.hide(); } });
+
+        // marcar completada desde checkbox (delegación)
+        document.getElementById('tasksTbody').addEventListener('change', function(e){ if (e.target.classList.contains('row-checkbox')) { const tr = e.target.closest('tr'); const id = tr.dataset.id; const t = tasks.find(x => x.id === id); if (!t) return; if (e.target.checked) { t.status = 'Completada'; tr.style.opacity = '0.6'; tr.style.textDecoration = 'line-through'; } else { t.status = 'Pendiente'; tr.style.opacity = '1'; tr.style.textDecoration = 'none'; } updateTask(t); } });
+
+        // logout
+        const logoutLink = document.getElementById('logoutBtn'); if (logoutLink) logoutLink.addEventListener('click', function(e){ e.preventDefault(); localStorage.removeItem('usuarioActivo'); window.location.href = 'index.html'; });
+
+        // when modal hidden, reset title
+        document.getElementById('taskModal').addEventListener('hidden.bs.modal', function(){ document.getElementById('taskModalTitle').textContent = 'Agrega Nueva Tarea'; document.getElementById('taskForm').reset(); document.getElementById('taskId').value = ''; document.getElementById('taskTitle').classList.remove('is-invalid'); });
+
+    });
+    </script>
+</body>
+</html>
